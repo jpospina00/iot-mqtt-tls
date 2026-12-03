@@ -54,7 +54,7 @@ void displayNoSignal() {
  */
 void displayHeader(time_t now) {  // Se recibe el tiempo actual como parámetro
   display.setTextSize(1);         // Tamaño de texto 1
-  long int milli = now + millis() / 1000; // Se obtiene el tiempo en milisegundos 
+  time_t  milli = now + millis() / 1000; // Se obtiene el tiempo en milisegundos 
   struct tm* tinfo;               // Estructura para almacenar la información de la hora
   tinfo = localtime(&milli);      // Se obtiene la hora actual
   String hour = String(asctime(tinfo)).substring(11, 19); // Se obtiene la hora en formato hh:mm:ss
