@@ -26,6 +26,7 @@
 #include <SHTSensor.h>
 #include <libota.h>
 #include <libstorage.h>
+#include <WiFi.h>
 
 // Versión del firmware (debe coincidir con main.cpp)
 #ifndef FIRMWARE_VERSION

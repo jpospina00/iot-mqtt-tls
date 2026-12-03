@@ -27,6 +27,7 @@
 #include <libstorage.h>
 #include <cstring>
 #include <cstdlib>
+#include <WiFi.h>
 
 // Versión del firmware (debe coincidir con main.cpp)
 #ifndef FIRMWARE_VERSION
