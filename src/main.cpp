@@ -30,8 +30,7 @@
 #include <libstorage.h>
 #include <libprovision.h>
 
-// Versi?n del firmware
-#define FIRMWARE_VERSION "v1.1.1"
+#include <version_firmware.h>
 
 SensorData data;  // Estructura para almacenar los datos de temperatura y humedad del SHT21
 time_t hora;      // Timestamp de la hora actual

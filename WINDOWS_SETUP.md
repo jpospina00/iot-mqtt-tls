@@ -33,26 +33,28 @@ STATE=valle
 CITY=tulua
 
 # Configuración MQTT
-MQTT_SERVER=mqtt.alvarosalazar.freeddns.org
+MQTT_SERVER=mqtt.tu-dominio.com
 MQTT_PORT=8883
-MQTT_USER=alvaro
-MQTT_PASSWORD=supersecreto
+MQTT_USER=tu_usuario
+MQTT_PASSWORD=tu_contraseña
 
 # Configuración WiFi
-WIFI_SSID=MAXELL_2.4_F2F
-WIFI_PASSWORD=a1b2c3d4
+WIFI_SSID=tu_red
+WIFI_PASSWORD=tu_contraseña_wifi
 
-# Certificado CA (puede estar en múltiples líneas)
-ROOT_CA=-----BEGIN CERTIFICATE-----
-MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
-...
------END CERTIFICATE-----
+# Certificado CA — en UNA sola línea, con \n donde iría cada salto
+ROOT_CA="-----BEGIN CERTIFICATE-----\nMIIFazCCA1Og...\n-----END CERTIFICATE-----"
 ```
 
-**⚠️ IMPORTANTE en Windows:**
-- Guarda el archivo con codificación **UTF-8** (sin BOM)
-- En Notepad++: Encoding → Convert to UTF-8 (sin BOM)
-- En VS Code: El encoding se muestra en la barra inferior, haz clic para cambiarlo a UTF-8
+El certificado tiene que ir en una sola línea: un archivo `.env` se lee línea por
+línea, de modo que un valor repartido en varias se corta en la primera. El
+`.env.template` del repositorio ya trae el de Let's Encrypt escrito así, listo
+para copiar.
+
+El archivo se puede guardar como lo guarde cualquier editor de Windows: la
+compilación quita sola la marca de orden de bytes (BOM) y los retornos de carro
+de los finales de línea `CRLF`. Esos dos detalles eran los que hacían que el
+nombre de la red no coincidiera con ninguna.
 
 ### 2. Verificar que PlatformIO está instalado
 
@@ -72,20 +74,9 @@ Si ninguno funciona, necesitas agregar PlatformIO al PATH o reinstalarlo.
 
 ## Compilar el Proyecto
 
-### Opción 1: Usar el script (Recomendado)
+Cualquiera de estas dos formas sirve, y las dos leen el `.env`:
 
-```powershell
-# Desde la raíz del proyecto
-python scripts\build_with_env.py
-```
-
-Para compilar y subir al dispositivo:
-
-```powershell
-python scripts\build_with_env.py upload
-```
-
-### Opción 2: Usar PlatformIO directamente
+### Desde PowerShell o CMD
 
 ```powershell
 # Compilar
@@ -95,12 +86,15 @@ pio run -e esp32dev
 pio run -e esp32dev -t upload
 ```
 
-### Opción 3: Usar VS Code con PlatformIO IDE
+### Desde VS Code con la extensión de PlatformIO
 
 1. Abre VS Code
 2. Abre la carpeta del proyecto
 3. Haz clic en el ícono de PlatformIO en la barra lateral
-4. Selecciona "Build" o "Upload"
+4. Selecciona **Build** o **Upload**
+
+No hay ningún paso previo. El `.env` lo lee `scripts/add_env_defines.py`, que
+`platformio.ini` ejecuta antes de cada compilación.
 
 ## Solución de Problemas Comunes en Windows
 
@@ -145,7 +139,7 @@ Los scripts ahora manejan esto automáticamente, pero si ves errores:
 2. Ejecuta desde la raíz del proyecto:
    ```powershell
    cd C:\ruta\a\tu\proyecto
-   python scripts\build_with_env.py
+   pio run -e esp32dev
    ```
 
 ### Error: "Permission denied" o problemas de permisos
@@ -154,13 +148,15 @@ Los scripts ahora manejan esto automáticamente, pero si ves errores:
 1. Ejecuta PowerShell como Administrador (click derecho → "Ejecutar como administrador")
 2. O verifica que tienes permisos de escritura en la carpeta del proyecto
 
-### Error al leer el archivo .env
+### La compilación se detiene diciendo que falta configuración
 
-**Solución:**
-1. Verifica que el archivo `.env` no tiene caracteres especiales problemáticos
-2. Asegúrate de que cada línea tiene el formato: `CLAVE=valor`
-3. No dejes espacios alrededor del `=`
-4. Si el valor tiene espacios, usa comillas: `WIFI_SSID="Mi Red WiFi"`
+El mensaje nombra las variables que faltan. Las causas habituales:
+
+1. El archivo se llama `.env.txt` y no `.env`. En el Explorador, ve a **Vista** y
+   marca **Extensiones de nombre de archivo** para ver el nombre real.
+2. El archivo no está en la raíz del proyecto, al lado de `platformio.ini`.
+3. Alguna línea no tiene la forma `CLAVE=valor`, o hay espacios alrededor del `=`.
+4. Si el valor lleva espacios, va entre comillas: `WIFI_SSID="Mi Red WiFi"`
 
 ## Verificación Rápida
 
@@ -176,26 +172,30 @@ pio --version
 # 3. Verificar que el archivo .env existe
 dir .env
 
-# 4. Compilar (debería mostrar los defines aplicados)
-python scripts\build_with_env.py
+# 4. Compilar (debería mostrar de dónde sale cada valor)
+pio run -e esp32dev
 ```
 
 Deberías ver algo como:
 ```
-[add_env_defines] Defines aplicados: ['COUNTRY', 'STATE', 'CITY', ...]
+[config] COUNTRY <- .env
+[config] WIFI_SSID <- .env
+[config] WIFI_PASSWORD <- .env
 ```
+
+El valor no se imprime, solo de dónde salió: entre esas variables hay dos
+contraseñas, y el registro de una compilación en la nube es público.
 
 ## Diferencias entre Windows y Mac/Linux
 
 | Aspecto | Windows | Mac/Linux |
 |---------|---------|-----------|
 | Separador de rutas | `\` | `/` |
-| Scripts | `scripts\build_with_env.py` | `scripts/build_with_env.py` |
 | Comando Python | `python` o `python3` | `python3` |
 | Encoding por defecto | Puede variar | UTF-8 |
 | Fin de línea | `\r\n` (CRLF) | `\n` (LF) |
 
-Los scripts ahora manejan estas diferencias automáticamente.
+La compilación maneja estas diferencias sola: quita la marca de orden de bytes y los retornos de carro al leer el `.env`.
 
 ## Notas Adicionales
 

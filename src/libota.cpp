@@ -33,10 +33,19 @@
 #include <cstring>
 #include <cstdlib>
 
-// Versión del firmware (debe coincidir con main.cpp)
-#ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "v1.1.1"
-#endif
+#include <version_firmware.h>
+
+// Version que se esta instalando y ultimo porcentaje que se pinto en la
+// pantalla. Viven aqui porque el aviso de progreso de la biblioteca Update
+// espera un puntero a funcion, y una funcion que captura variables no lo es.
+static String versionEnCurso = "";
+static int ultimoPorcentajePintado = -1;
+
+// Estado del arranque en prueba. Se resuelve una sola vez por arranque.
+static bool arranqueEnPrueba = false;
+static bool arranqueResuelto = true;
+static bool reversionPedida = false;
+static unsigned long momentoDeArranque = 0;
 
 // Version que se esta instalando y ultimo porcentaje que se pinto en la
 // pantalla. Viven aqui porque el aviso de progreso de la biblioteca Update

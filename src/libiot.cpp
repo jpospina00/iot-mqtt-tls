@@ -27,10 +27,7 @@
 #include <libota.h>
 #include <libstorage.h>
 
-// Versión del firmware (debe coincidir con main.cpp)
-#ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "v1.1.1"
-#endif
+#include <version_firmware.h>
 
 //#define PRINT
 #ifdef PRINT

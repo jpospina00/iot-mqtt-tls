@@ -102,31 +102,47 @@ bool startWiFi(const char* hostname) {
     WiFi.setHostname(hostname);
   }
 
+  // La red de cada dispositivo vive en su NVS, escrita por el portal cautivo
+  // en la instalacion. Es lo primero que se intenta, y en condiciones normales
+  // lo unico.
   String s, p;
   if (loadWiFiCredentials(s, p)) {
-    Serial.println("Using stored WiFi credentials from NVS");
+    Serial.println("Se usan las credenciales guardadas en la NVS");
     WiFi.begin(s.c_str(), p.c_str());
     if (esperarConexion()) return true;
-    // Las credenciales guardadas pueden haber envejecido: la red cambio de
-    // nombre o de clave. Sin esta reserva el dispositivo se queda sin red y
-    // la unica salida es el boton de reinicio de fabrica.
-    Serial.println("Las credenciales guardadas no conectaron; se prueban las del firmware");
+    // Pueden haber envejecido: la red cambio de nombre o de clave.
+    Serial.println("Las credenciales guardadas no conectaron");
     WiFi.disconnect();
     delay(100);
   } else {
-    Serial.println("Using built-in WiFi credentials (secrets.cpp)");
+    Serial.println("No hay credenciales guardadas en la NVS");
   }
 
+#ifdef WIFI_DESDE_ENTORNO
+  // Red de reserva. Solo existe si la compilacion trajo WIFI_SSID y
+  // WIFI_PASSWORD, que es el caso de la placa del banco de pruebas: siempre en
+  // la misma red, y asi no hay que abrir el portal tras cada borrado de la NVS.
+  // En un dispositivo instalado no se compila, porque una red fija para toda la
+  // flota no le sirve a ninguno de sus sitios y reparte esa clave en claro
+  // dentro del binario publicado.
+  Serial.println("Se prueba la red de reserva compilada en el firmware");
   WiFi.begin(ssid, password);
   if (!esperarConexion()) return false;
 
-  // Las del firmware funcionaron. Guardarlas evita repetir en cada arranque
-  // los diez segundos que se pierden probando unas credenciales caducadas.
-  if (loadWiFiCredentials(s, p) && s != String(ssid)) {
-    Serial.println("Se guardan las credenciales del firmware para el proximo arranque");
+  // Guardarlas evita repetir en cada arranque los diez segundos que se pierden
+  // probando unas credenciales caducadas. La condicion cubre tambien la NVS
+  // vacia, que antes quedaba fuera y volvia a perder esos diez segundos.
+  if (!loadWiFiCredentials(s, p) || s != String(ssid)) {
+    Serial.println("Se guardan las credenciales de reserva para el proximo arranque");
     saveWiFiCredentials(String(ssid), String(password));
   }
   return true;
+#else
+  // Sin red de reserva no queda nada que intentar. Quien llama levanta el
+  // portal cautivo, que es la via por la que este dispositivo recibe su red.
+  Serial.println("Sin red de reserva; hace falta el portal cautivo");
+  return false;
+#endif
 }
 
 bool hasStoredWiFi() {

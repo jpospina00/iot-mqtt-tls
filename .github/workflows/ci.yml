@@ -4,6 +4,35 @@ on:
   push:
     branches: [ main, develop ]
     tags: [ 'v*.*.*' ]
+    # Un cambio que solo toca documentacion no publica firmware.
+    #
+    # Cada integracion en main compila el binario, lo sube al almacenamiento y
+    # avisa a la flota por MQTT. Si lo que cambio fue una frase del README, el
+    # binario es el mismo: ese aviso solo consigue que cada placa descargue otra
+    # vez lo que ya tiene, y deja el aviso retenido apuntando a una version de
+    # paso en lugar de a la ultima publicada.
+    #
+    # Dos detalles de GitHub explican por que el filtro va aqui y solo aqui.
+    #
+    # Las etiquetas no se ven afectadas: la documentacion dice que los filtros
+    # de ruta no se evaluan cuando lo que se empuja es una etiqueta. Una
+    # publicacion de verdad, v1.1.4, sigue compilando y avisando aunque el
+    # cambio que la acompane sea de texto.
+    #
+    # Y en pull_request este filtro NO se puede poner. Cuando un flujo se omite
+    # por ruta, GitHub no marca sus comprobaciones como correctas: las deja en
+    # "Pending", y una comprobacion obligatoria en ese estado bloquea la
+    # integracion sin que nada pueda desbloquearla. Aqui "Unit Tests & Coverage
+    # (native)" es obligatoria, de modo que un PR de solo documentacion se
+    # quedaria sin poder integrarse. Por eso el bloque de abajo no lleva
+    # filtro: en cada PR siguen corriendo las pruebas y la compilacion, que es
+    # donde avisan de una rotura. Lo que se evita es la publicacion al
+    # integrar, que es lo unico que sobraba.
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.vscode/**'
   pull_request:
     branches: [ main ]
 
@@ -154,15 +183,39 @@ jobs:
       - name: Build firmware
         run: platformio run
         env:
-          COUNTRY: ${{ secrets.COUNTRY }}
-          STATE: ${{ secrets.STATE }}
-          CITY: ${{ secrets.CITY }}
+          # Estos cuatro se leen como variable del repositorio y tambien como
+          # secret, igual que OTA_PUBLIC_KEY. No son secretos: el codigo de pais,
+          # el departamento y la ciudad son los tres primeros niveles del canal de
+          # telemetria, que cualquiera que escuche el broker ve, y 8883 es el
+          # puerto normalizado de MQTT sobre TLS.
+          #
+          # Y guardarlos como secret hace dano. GitHub tapa el valor de un secret
+          # en todo el registro por corto que sea: con COUNTRY igual a "co", las
+          # palabras config, command, content-type y github.com salen mutiladas, y
+          # tambien los mensajes de error, que son los que hay que poder leer. En
+          # una sola ejecucion se contaron 266 sustituciones.
+          #
+          # Pasarlos a variable son DOS pasos, y el segundo es facil de olvidar:
+          # crear la variable y despues BORRAR el secret. GitHub registra la
+          # mascara de todo secret que el flujo menciona, aunque gane la variable
+          # y su valor no se use; mientras el secret exista, el registro sigue
+          # mutilado. Comprobado en un repositorio de ensayo: con la variable
+          # puesta y el secret todavia ahi, 214 sustituciones.
+          COUNTRY: ${{ vars.COUNTRY || secrets.COUNTRY }}
+          STATE: ${{ vars.STATE || secrets.STATE }}
+          CITY: ${{ vars.CITY || secrets.CITY }}
           MQTT_SERVER: ${{ secrets.MQTT_SERVER }}
-          MQTT_PORT: ${{ secrets.MQTT_PORT }}
+          MQTT_PORT: ${{ vars.MQTT_PORT || secrets.MQTT_PORT }}
           MQTT_USER: ${{ secrets.MQTT_USER }}
           MQTT_PASSWORD: ${{ secrets.MQTT_PASSWORD }}
-          WIFI_SSID: ${{ secrets.WIFI_SSID }}
-          WIFI_PASSWORD: ${{ secrets.WIFI_PASSWORD }}
+          # Aqui no van WIFI_SSID ni WIFI_PASSWORD, y es a proposito. El binario
+          # que sale de este flujo va a toda la flota, y cada dispositivo esta
+          # en un sitio distinto con una red distinta: una red fija no le sirve
+          # a ninguno. Cada placa recibe la suya por el portal cautivo del
+          # primer arranque y la guarda en su NVS, que una actualizacion remota
+          # no toca. Y las credenciales se compilan como cadenas, de modo que
+          # ponerlas aqui dejaria la clave de esa red en claro dentro de un
+          # binario publico. Ver WIFI_SETUP.md.
           # Sin este secret se compila con el certificado de Let's Encrypt que
           # trae secrets.cpp, que es el del broker del curso. Hace falta solo
           # para un broker firmado por otra autoridad.
@@ -261,7 +314,7 @@ jobs:
           # anuncio va a toda la flota de una vez.
           OTA_TANDA: ${{ vars.OTA_TANDA }}
           MQTT_SERVER: ${{ secrets.MQTT_SERVER }}
-          MQTT_PORT: ${{ secrets.MQTT_PORT }}
+          MQTT_PORT: ${{ vars.MQTT_PORT || secrets.MQTT_PORT }}
           # El aviso no se publica con la identidad del dispositivo. La lista de
           # accesos del broker solo deja escribir en flota/+/ota al perfil de
           # servicio; con las credenciales del sensor el broker cierra la

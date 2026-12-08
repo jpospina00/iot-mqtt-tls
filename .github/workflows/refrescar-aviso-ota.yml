@@ -52,17 +52,24 @@ jobs:
         if: env.S3_BUCKET_NAME != ''
         run: |
           # Se miran solo las versiones, no las compilaciones de paso: el
-          # prefijo .../dev/ queda fuera. De las que quedan, la mas reciente.
+          # prefijo .../dev/ queda fuera. Y se descarta el archivo .sig, que es
+          # la firma y no el firmware: se sube justo despues del binario, de modo
+          # que sin este filtro el objeto mas reciente siempre seria la firma.
+          # De las que quedan, la mas reciente.
           clave=$(aws s3api list-objects-v2 \
             --bucket "$S3_BUCKET_NAME" \
             --prefix "firmware/esp32-s3/" \
-            --query "reverse(sort_by(Contents[?!contains(Key, '/dev/')], &LastModified))[0].Key" \
+            --query "reverse(sort_by(Contents[?!contains(Key, '/dev/') && !ends_with(Key, '.sig')], &LastModified))[0].Key" \
             --output text)
           if [ -z "$clave" ] || [ "$clave" = "None" ]; then
             echo "No hay ninguna versión publicada todavía; no hay nada que refrescar."
             echo "HAY_VERSION=no" >> $GITHUB_ENV
             exit 0
           fi
+          case "$clave" in
+            *.bin) ;;
+            *) echo "::error::El objeto mas reciente no es un firmware: $clave"; exit 1 ;;
+          esac
           version=$(basename "$clave" .bin)
           echo "Última versión publicada: $version ($clave)"
           echo "HAY_VERSION=si" >> $GITHUB_ENV
@@ -111,7 +118,7 @@ jobs:
           OTA_TANDA: ${{ github.event.inputs.tanda || vars.OTA_TANDA }}
           OTA_PRUEBA: ${{ github.event.inputs.prueba }}
           MQTT_SERVER: ${{ secrets.MQTT_SERVER }}
-          MQTT_PORT: ${{ secrets.MQTT_PORT }}
+          MQTT_PORT: ${{ vars.MQTT_PORT || secrets.MQTT_PORT }}
           # El aviso no se publica con la identidad del dispositivo. La lista de
           # accesos del broker solo deja escribir en flota/+/ota al perfil de
           # servicio; con las credenciales del sensor el broker cierra la
